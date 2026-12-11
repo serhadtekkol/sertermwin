@@ -47,7 +47,8 @@ async function readHistory(claudeProjects) {
   return all.filter(Boolean);
 }
 
-async function listProjects({ roots, claudeProjects, home }) {
+// added: kullanıcının tek tek eklediği klasörler, [{ path, at }]
+async function listProjects({ roots, added = [], claudeProjects, home }) {
   const map = new Map();
   for (const root of roots) {
     for (const d of await listDir(root)) {
@@ -59,12 +60,20 @@ async function listProjects({ roots, claudeProjects, home }) {
       } catch { /* erişilemeyen klasör */ }
     }
   }
-  // Sürücü kökü, ev klasörü ve proje kökleri proje sayılmaz.
+  for (const a of added) {
+    if (!fs.existsSync(a.path)) continue;
+    const key = keyOf(a.path);
+    const old = map.get(key);
+    map.set(key, { path: a.path, name: path.basename(a.path) || a.path, lastUsed: Math.max(a.at, old?.lastUsed || 0), sessions: 0, added: true });
+  }
+  // Elle eklenenler hariç; sürücü kökü, ev klasörü ve proje kökleri proje sayılmaz.
   const skip = new Set([home, ...roots].map(keyOf));
   for (const h of await readHistory(claudeProjects)) {
     const key = keyOf(h.path);
-    if (skip.has(key) || path.parse(h.path).root.toLowerCase() === key || !fs.existsSync(h.path)) continue;
-    map.set(key, { path: h.path, name: path.basename(h.path), lastUsed: h.lastUsed, sessions: h.sessions });
+    const old = map.get(key);
+    if (!old?.added && (skip.has(key) || path.parse(h.path).root.toLowerCase() === key)) continue;
+    if (!fs.existsSync(h.path)) continue;
+    map.set(key, { path: h.path, name: path.basename(h.path) || h.path, lastUsed: h.lastUsed, sessions: h.sessions, added: !!old?.added });
   }
   return [...map.values()].sort((a, b) => b.lastUsed - a.lastUsed);
 }

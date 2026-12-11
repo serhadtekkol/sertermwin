@@ -45,3 +45,15 @@ test('token: tekrar eden yanıt bir kez sayılır, gün sınırı doğru', async
   fs.writeFileSync(path.join(t, 'b.jsonl'), row('1', at(0), 20));
   assert.deepEqual(await tokenUsage(t, now), { today: 35, week: 55, todayCached: 100, weekCached: 200 });
 });
+
+test('projeler: elle eklenen klasör listede kalır, geçmişle birleşir', async () => {
+  const t = tmp(), cp = path.join(t, 'claude'), yeni = path.join(t, 'yeni'), eski = path.join(t, 'eski');
+  fs.mkdirSync(yeni); fs.mkdirSync(eski);
+  const d = path.join(cp, encodePath(eski)); fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'a.jsonl'), JSON.stringify({ cwd: eski }));
+  const at = Date.now() + 1000;
+  const r = await listProjects({ roots: [], added: [{ path: yeni, at }, { path: eski, at }, { path: path.join(t, 'yok'), at }], claudeProjects: cp, home: t });
+  assert.deepEqual(r.map((p) => [p.name, p.sessions, p.added]).sort(), [['eski', 1, true], ['yeni', 0, true]]);
+  // Geçmişi olmayan, eklendiği an ile en üstte.
+  assert.equal(r[0].name, 'yeni');
+});

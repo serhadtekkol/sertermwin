@@ -64,7 +64,7 @@ function killPty(id) {
   try { p?.kill(); } catch { /* zaten kapanmış */ }
 }
 
-ipcMain.handle('projects', () => listProjects({ roots: settings.roots, claudeProjects: CLAUDE_PROJECTS, home: HOME }));
+ipcMain.handle('projects', () => listProjects({ roots: settings.roots, added: settings.added, claudeProjects: CLAUDE_PROJECTS, home: HOME }));
 ipcMain.handle('tokens', () => tokenUsage(CLAUDE_PROJECTS));
 ipcMain.handle('quota', () => quota);
 ipcMain.handle('settings', () => settings);
@@ -90,6 +90,20 @@ ipcMain.handle('roots:remove', (_e, root) => {
   settings.roots = settings.roots.filter((r) => r !== root);
   writeJson(dataFile('settings.json'), settings);
   return settings;
+});
+const samePath = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+// Seçilen klasörü listeye ekler, yolunu döndürür. Vazgeçilirse null.
+ipcMain.handle('project:add', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], title: 'Yeni proje: klasör seç', buttonLabel: 'Seç' });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const p = r.filePaths[0];
+  settings.added = [...settings.added.filter((x) => !samePath(x.path, p)), { path: p, at: Date.now() }];
+  writeJson(dataFile('settings.json'), settings);
+  return p;
+});
+ipcMain.handle('project:remove', (_e, p) => {
+  settings.added = settings.added.filter((x) => !samePath(x.path, p));
+  writeJson(dataFile('settings.json'), settings);
 });
 ipcMain.handle('pty:create', (_e, o) => createPty(o));
 ipcMain.on('pty:write', (_e, id, d) => ptys.get(id)?.write(d));
@@ -123,7 +137,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
     // Geliştirmede kök, uygulama klasörünün üstüdür. Kurulu sürümde kök Ayarlar'dan eklenir.
-    settings = { theme: 'cini', ui: 90, font: 12, roots: app.isPackaged ? [] : [path.resolve(__dirname, '..', '..')], ...readJson(dataFile('settings.json'), {}) };
+    settings = { theme: 'cini', ui: 90, font: 12, added: [], roots: app.isPackaged ? [] : [path.resolve(__dirname, '..', '..')], ...readJson(dataFile('settings.json'), {}) };
     quota = readJson(dataFile('quota.json'), {});
     refreshQuota();
     fs.watchFile(STATUS_FILE, { interval: 3000 }, refreshQuota);

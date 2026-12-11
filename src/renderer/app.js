@@ -79,7 +79,10 @@ function drawProjects() {
     const box = el('div', { className: 'proj' + (isOpen ? ' open' : '') + (tabs.some((t) => t.cwd === p.path) ? ' live' : '') }, row);
     if (isOpen) {
       box.append(el('div', { className: 'more' },
-        el('div', { className: 'path', textContent: p.path }),
+        el('div', { className: 'path' }, p.path, ...(p.added ? [el('button', {
+          textContent: 'Listeden çıkar', title: 'Klasör silinmez',
+          onclick: async () => { openPath = null; await window.api.removeProject(p.path); loadProjects(); },
+        })] : [])),
         el('div', { className: 'acts' },
           el('button', { className: 'btn' + (p.sessions ? ' main' : ''), textContent: 'Devam et', disabled: !p.sessions, title: p.sessions ? 'claude -c' : 'Bu klasörde Claude geçmişi yok', onclick: () => openTab(p.name, p.path, 'continue') }),
           el('button', { className: 'btn' + (p.sessions ? '' : ' main'), textContent: 'Yeni', title: 'claude', onclick: () => openTab(p.name, p.path, 'new') }),
@@ -261,6 +264,17 @@ $('addRoot').onclick = async () => { settings.roots = (await window.api.addRoot(
 // Yakalama aşaması: tema seçimi düğmeyi yeniden çizmeden önce konum bilinsin.
 document.addEventListener('mousedown', (e) => { if (!$('pop').contains(e.target) && !$('gear').contains(e.target)) pop(false); }, true);
 $('add').onclick = () => openTab('PowerShell', null, 'shell');
+$('newProj').onclick = async () => {
+  const picked = await window.api.addProject();
+  if (!picked) return;
+  $('q').value = '';
+  await loadProjects();
+  openPath = projects.find((p) => p.path.toLowerCase() === picked.toLowerCase())?.path ?? null;
+  drawProjects();
+  const box = $('list').querySelector('.proj.open');
+  box?.scrollIntoView({ block: 'nearest' });
+  box?.querySelector('.acts .main')?.focus();
+};
 $('q').oninput = drawProjects;
 $('q').onkeydown = (e) => { if (e.key === 'Enter') { const r = $('list').querySelector('.row'); if (r) { openPath = r.dataset.path; drawProjects(); $('list').querySelector('.acts .main')?.focus(); } } };
 window.addEventListener('keydown', (e) => {

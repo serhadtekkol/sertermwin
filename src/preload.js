@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('api', {
   build: () => ipc.invoke('build'),
   setTheme: (t, bar) => ipc.invoke('settings:theme', t, bar),
   setSize: (s) => ipc.invoke('settings:size', s),
+  addProject: () => ipc.invoke('project:add'),
+  removeProject: (p) => ipc.invoke('project:remove', p),
   addRoot: () => ipc.invoke('roots:add'),
   removeRoot: (r) => ipc.invoke('roots:remove', r),
   create: (o) => ipc.invoke('pty:create', o),
