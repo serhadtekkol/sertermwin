@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>TerminalClone</title>
+<link rel="stylesheet" href="../../node_modules/@xterm/xterm/css/xterm.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div id="tabs" role="tablist" aria-label="Açık sekmeler"></div>
+  <button id="add" class="icon" title="Boş terminal (Ctrl+Shift+T)" aria-label="Boş terminal aç">+</button>
+  <div class="drag"></div>
+  <button id="gear" aria-expanded="false">Ayarlar</button>
+</header>
+<main>
+  <section id="terms">
+    <div id="empty"><h1>Bir proje seç</h1><p>Sağdan projeye tıkla. Kaldığın yerden devam et ya da yeni oturum başlat.</p></div>
+  </section>
+  <aside>
+    <section id="usage" aria-label="Claude kullanımı">
+      <div class="meter" id="m5"></div>
+      <div class="meter" id="m7"></div>
+      <dl id="tok" title="Girdi, çıktı ve önbelleğe yazılan token. Önbellekten okuma dahil değil.">
+        <div><dt>Bugün</dt><dd id="tokDay">…</dd></div>
+        <div><dt>Son 7 gün</dt><dd id="tokWeek">…</dd></div>
+      </dl>
+    </section>
+    <div class="search"><input id="q" type="search" placeholder="Proje ara" aria-label="Proje ara" spellcheck="false"></div>
+    <nav id="list" aria-label="Projeler"></nav>
+  </aside>
+</main>
+<div id="pop" hidden>
+  <h2>Boyut</h2>
+  <div class="step"><span>Terminal yazısı</span><button data-k="font" data-d="-1" aria-label="Terminal yazısını küçült">−</button><output id="vFont"></output><button data-k="font" data-d="1" aria-label="Terminal yazısını büyüt">+</button></div>
+  <div class="step"><span>Arayüz</span><button data-k="ui" data-d="-5" aria-label="Arayüzü küçült">−</button><output id="vUi"></output><button data-k="ui" data-d="5" aria-label="Arayüzü büyüt">+</button></div>
+  <h2>Tema</h2>
+  <div id="themes"></div>
+  <h2>Proje klasörleri</h2>
+  <ul id="roots"></ul>
+  <button id="addRoot" class="btn">Klasör ekle</button>
+</div>
+<script src="../../node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script src="../../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+<script src="../../node_modules/@xterm/addon-web-links/lib/addon-web-links.js"></script>
+<script src="themes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

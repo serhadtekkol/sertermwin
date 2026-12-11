@@ -1,0 +1,64 @@
+{
+  "name": "terminalclone",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Claude Code projeleri için sekmeli terminal",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/lib.test.js",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "^39.8.10",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-web-links": "^0.12.0",
+    "@xterm/xterm": "^6.0.0",
+    "node-pty": "^1.1.0"
+  },
+  "author": "terminalclone",
+  "build": {
+    "appId": "local.terminalclone",
+    "productName": "TerminalClone",
+    "electronDist": "node_modules/electron/dist",
+    "npmRebuild": false,
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!node_modules/node-pty/prebuilds/darwin*",
+      "!node_modules/node-pty/prebuilds/win32-arm64",
+      "!**/*.map",
+      "!**/*.pdb"
+    ],
+    "asarUnpack": [
+      "node_modules/node-pty/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TerminalClone",
+      "language": "1055",
+      "installerLanguages": [
+        "tr_TR"
+      ],
+      "artifactName": "TerminalClone-Kurulum-${version}.exe"
+    }
+  }
+}
