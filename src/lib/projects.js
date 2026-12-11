@@ -64,7 +64,9 @@ async function listProjects({ roots, added = [], claudeProjects, home }) {
     if (!fs.existsSync(a.path)) continue;
     const key = keyOf(a.path);
     const old = map.get(key);
-    map.set(key, { path: a.path, name: path.basename(a.path) || a.path, lastUsed: Math.max(a.at, old?.lastUsed || 0), sessions: 0, added: true });
+    let at = a.at || old?.lastUsed || 0;
+    if (!at) try { at = (await fsp.stat(a.path)).mtimeMs; } catch { /* erişilemeyen klasör */ }
+    map.set(key, { path: a.path, name: path.basename(a.path) || a.path, lastUsed: Math.max(at, old?.lastUsed || 0), sessions: 0, added: true });
   }
   // Elle eklenenler hariç; sürücü kökü, ev klasörü ve proje kökleri proje sayılmaz.
   const skip = new Set([home, ...roots].map(keyOf));
@@ -78,4 +80,36 @@ async function listProjects({ roots, added = [], claudeProjects, home }) {
   return [...map.values()].sort((a, b) => b.lastUsed - a.lastUsed);
 }
 
-module.exports = { listProjects, encodePath };
+async function readJson(file) {
+  try { return JSON.parse(await fsp.readFile(file, 'utf8')); } catch { return null; }
+}
+
+// Claude'un başlatıldığı klasörleri bulur: ~/.claude.json (bütün klasörler) ve
+// ~/.claude/sessions (açık oturumlar). Henüz mesaj yazılmamış oturumlar da yakalanır.
+// exclude: listede olan ya da kullanıcının çıkardığı yollar.
+async function scanStarted({ home, claudeDir, configFile, roots, exclude, temp }) {
+  const found = new Map();
+  const add = (p, at) => {
+    if (typeof p !== 'string' || !path.isAbsolute(p)) return;
+    const full = path.resolve(p);
+    const old = found.get(keyOf(full));
+    found.set(keyOf(full), { path: old?.path || full, at: Math.max(old?.at || 0, Number.isFinite(at) ? at : 0) });
+  };
+  const config = await readJson(configFile);
+  for (const [p, v] of Object.entries(config?.projects || {})) add(p, v?.lastStartTime);
+  const dir = path.join(claudeDir, 'sessions');
+  for (const f of await listDir(dir)) {
+    if (!f.isFile() || !f.name.endsWith('.json')) continue;
+    const s = await readJson(path.join(dir, f.name));
+    add(s?.cwd, s?.startedAt);
+  }
+  const skip = new Set([home, ...roots, ...exclude].map(keyOf));
+  const tempKeys = temp.map((t) => keyOf(t) + path.sep);
+  return [...found].filter(([key, v]) => {
+    if (skip.has(key) || path.parse(v.path).root.toLowerCase() === key) return false;
+    if (tempKeys.some((t) => key.startsWith(t))) return false;
+    try { return fs.statSync(v.path).isDirectory(); } catch { return false; }
+  }).map(([, v]) => v);
+}
+
+module.exports = { listProjects, scanStarted, encodePath };

@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const pty = require('node-pty');
-const { listProjects } = require('./lib/projects');
+const { listProjects, scanStarted } = require('./lib/projects');
 const { mergeQuota, tokenUsage } = require('./lib/usage');
 
 const HOME = os.homedir();
@@ -64,7 +64,8 @@ function killPty(id) {
   try { p?.kill(); } catch { /* zaten kapanmış */ }
 }
 
-ipcMain.handle('projects', () => listProjects({ roots: settings.roots, added: settings.added, claudeProjects: CLAUDE_PROJECTS, home: HOME }));
+const allProjects = () => listProjects({ roots: settings.roots, added: settings.added, claudeProjects: CLAUDE_PROJECTS, home: HOME });
+ipcMain.handle('projects', allProjects);
 ipcMain.handle('tokens', () => tokenUsage(CLAUDE_PROJECTS));
 ipcMain.handle('quota', () => quota);
 ipcMain.handle('settings', () => settings);
@@ -98,12 +99,29 @@ ipcMain.handle('project:add', async () => {
   if (r.canceled || !r.filePaths[0]) return null;
   const p = r.filePaths[0];
   settings.added = [...settings.added.filter((x) => !samePath(x.path, p)), { path: p, at: Date.now() }];
+  settings.hidden = settings.hidden.filter((x) => !samePath(x, p));
   writeJson(dataFile('settings.json'), settings);
   return p;
 });
 ipcMain.handle('project:remove', (_e, p) => {
   settings.added = settings.added.filter((x) => !samePath(x.path, p));
+  settings.hidden = [...settings.hidden.filter((x) => !samePath(x, p)), p]; // Tara geri getirmesin
   writeJson(dataFile('settings.json'), settings);
+});
+// Başka terminallerde Claude başlatılmış, listede olmayan klasörleri ekler.
+ipcMain.handle('project:scan', async () => {
+  const temp = [os.tmpdir()];
+  try { temp.push(fs.realpathSync.native(os.tmpdir())); } catch { /* yalnızca kısa yol */ }
+  const known = (await allProjects()).map((p) => p.path);
+  const found = await scanStarted({
+    home: HOME, claudeDir: CLAUDE_DIR, configFile: path.join(HOME, '.claude.json'),
+    roots: settings.roots, exclude: [...known, ...settings.hidden], temp,
+  });
+  if (found.length) {
+    settings.added = [...settings.added.filter((x) => !found.some((f) => samePath(f.path, x.path))), ...found];
+    writeJson(dataFile('settings.json'), settings);
+  }
+  return found.map((f) => f.path);
 });
 ipcMain.handle('pty:create', (_e, o) => createPty(o));
 ipcMain.on('pty:write', (_e, id, d) => ptys.get(id)?.write(d));
@@ -137,7 +155,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
     // Geliştirmede kök, uygulama klasörünün üstüdür. Kurulu sürümde kök Ayarlar'dan eklenir.
-    settings = { theme: 'cini', ui: 90, font: 12, added: [], roots: app.isPackaged ? [] : [path.resolve(__dirname, '..', '..')], ...readJson(dataFile('settings.json'), {}) };
+    settings = { theme: 'cini', ui: 90, font: 12, added: [], hidden: [], roots: app.isPackaged ? [] : [path.resolve(__dirname, '..', '..')], ...readJson(dataFile('settings.json'), {}) };
     quota = readJson(dataFile('quota.json'), {});
     refreshQuota();
     fs.watchFile(STATUS_FILE, { interval: 3000 }, refreshQuota);

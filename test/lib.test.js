@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { listProjects, encodePath } = require('../src/lib/projects');
+const { listProjects, scanStarted, encodePath } = require('../src/lib/projects');
 const { mergeQuota, tokenUsage } = require('../src/lib/usage');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tc-'));
@@ -56,4 +56,20 @@ test('projeler: elle eklenen klasör listede kalır, geçmişle birleşir', asyn
   assert.deepEqual(r.map((p) => [p.name, p.sessions, p.added]).sort(), [['eski', 1, true], ['yeni', 0, true]]);
   // Geçmişi olmayan, eklendiği an ile en üstte.
   assert.equal(r[0].name, 'yeni');
+});
+
+test('tara: başlatılmış klasörleri bulur; bilinen, çıkarılan, kök, geçici ve silinmişleri eler', async () => {
+  const t = fs.realpathSync.native(tmp()), mk = (n) => { const p = path.join(t, n); fs.mkdirSync(p, { recursive: true }); return p; };
+  const [home, root, a, b, known, hidden, temp] = ['home', 'kok', 'a', 'b', 'bilinen', 'cikarilan', 'gecici'].map(mk);
+  const inTemp = mk('gecici/x'), claudeDir = mk('claude'), configFile = path.join(t, 'claude.json');
+  mk('claude/sessions');
+  const slash = (p) => p.replace(/\\/g, '/');
+  fs.writeFileSync(configFile, JSON.stringify({ projects: Object.fromEntries(
+    [a, home, root, known, hidden, inTemp, path.join(t, 'yok'), 'D:/'].map((p) => [slash(p), { lastStartTime: 5 }])) }));
+  fs.writeFileSync(path.join(claudeDir, 'sessions', '1.json'), JSON.stringify({ cwd: b, startedAt: 9 }));
+  fs.writeFileSync(path.join(claudeDir, 'sessions', '2.json'), JSON.stringify({ cwd: a.toUpperCase(), startedAt: 7 }));
+  fs.writeFileSync(path.join(claudeDir, 'sessions', '3.json'), '{bozuk');
+  const r = await scanStarted({ home, claudeDir, configFile, roots: [root], exclude: [known, hidden], temp: [temp] });
+  assert.deepEqual(r.sort((x, y) => x.at - y.at), [{ path: a, at: 7 }, { path: b, at: 9 }]);
+  assert.deepEqual(await scanStarted({ home, claudeDir: temp, configFile: 'yok.json', roots: [], exclude: [], temp: [] }), []);
 });

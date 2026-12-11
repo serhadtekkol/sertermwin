@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('api', {
   setTheme: (t, bar) => ipc.invoke('settings:theme', t, bar),
   setSize: (s) => ipc.invoke('settings:size', s),
   addProject: () => ipc.invoke('project:add'),
+  scan: () => ipc.invoke('project:scan'),
   removeProject: (p) => ipc.invoke('project:remove', p),
   addRoot: () => ipc.invoke('roots:add'),
   removeRoot: (r) => ipc.invoke('roots:remove', r),

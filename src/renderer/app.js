@@ -72,7 +72,7 @@ function drawProjects() {
     if (group(p.lastUsed) !== g) { g = group(p.lastUsed); out.push(el('h2', { textContent: g })); }
     const isOpen = p.path === openPath;
     const row = el('button', { className: 'row', title: p.path, onclick: () => { openPath = isOpen ? null : p.path; drawProjects(); } },
-      el('span', { className: 'n' }, p.name, ...(p.parent ? [el('small', { textContent: p.parent })] : [])),
+      el('span', { className: 'n' }, p.name, ...(p.parent ? [el('small', { textContent: p.parent })] : []), ...(fresh.has(p.path) ? [el('small', { className: 'new', textContent: 'yeni' })] : [])),
       el('span', { className: 't', textContent: ago(p.lastUsed), title: new Date(p.lastUsed).toLocaleString('tr-TR') }));
     row.dataset.path = p.path;
     row.setAttribute('aria-expanded', isOpen);
@@ -274,6 +274,31 @@ $('newProj').onclick = async () => {
   const box = $('list').querySelector('.proj.open');
   box?.scrollIntoView({ block: 'nearest' });
   box?.querySelector('.acts .main')?.focus();
+};
+const fresh = new Set(); // bu açılışta Tara ile bulunanlar
+let msgTimer;
+$('scan').onclick = async () => {
+  const btn = $('scan'), msg = $('scanMsg');
+  clearTimeout(msgTimer);
+  btn.disabled = true;
+  btn.textContent = 'Taranıyor…';
+  try {
+    const before = new Set(projects.map((p) => p.path.toLowerCase()));
+    await window.api.scan();
+    await loadProjects();
+    // Listenin kendiliğinden yakaladıkları da yeni sayılır.
+    const found = projects.filter((p) => !before.has(p.path.toLowerCase()));
+    for (const p of found) fresh.add(p.path);
+    if (found.length) $('q').value = '';
+    drawProjects();
+    msg.textContent = found.length ? `${found.length} proje eklendi: ${found.map((p) => p.name).join(', ')}` : 'Yeni proje bulunamadı.';
+  } catch (e) {
+    msg.textContent = `Taranamadı: ${e.message}`;
+  }
+  msg.hidden = false;
+  btn.disabled = false;
+  btn.textContent = 'Tara';
+  msgTimer = setTimeout(() => { msg.hidden = true; }, 10000);
 };
 $('q').oninput = drawProjects;
 $('q').onkeydown = (e) => { if (e.key === 'Enter') { const r = $('list').querySelector('.row'); if (r) { openPath = r.dataset.path; drawProjects(); $('list').querySelector('.acts .main')?.focus(); } } };
